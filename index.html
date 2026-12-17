@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ATC Command Center v2.0 // Live Radar</title>
+    <style>
+        :root {
+            --bg-main: #0b0f19;
+            --bg-panel: #111827;
+            --bg-sub: #0f172a;
+            --border-color: #1e293b;
+            --accent: #38bdf8;
+            --accent-dark: #0284c7;
+            --text-main: #e2e8f0;
+            --text-muted: #94a3b8;
+        }
+
+        body.radar-green {
+            --bg-main: #030a04;
+            --bg-panel: #071409;
+            --bg-sub: #051007;
+            --border-color: #143d1b;
+            --accent: #4ade80;
+            --accent-dark: #15803d;
+            --text-main: #dcfce7;
+            --text-muted: #86efac;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background-color: var(--bg-main); color: var(--text-main); display: flex; flex-direction: column; height: 100vh; overflow: hidden; transition: background 0.3s; }
+        
+        header {
+            background-color: var(--bg-panel);
+            padding: 10px 18px;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        
+        .title-area { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+        .title-area h1 { font-size: 1.05rem; color: var(--accent); letter-spacing: 1px; }
+        
+        .zulu-clock {
+            background-color: rgba(0,0,0,0.5);
+            border: 1px solid var(--accent-dark);
+            padding: 4px 10px;
+            border-radius: 5px;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 0.95rem;
+            font-weight: bold;
+            color: var(--accent);
+        }
+
+        .controls { display: flex; gap: 6px; flex-wrap: wrap; }
+        
+        button {
+            background-color: rgba(30, 41, 59, 0.7);
+            color: var(--text-main);
+            border: 1px solid var(--border-color);
+            padding: 6px 11px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 0.82rem;
+            font-weight: 600;
+            transition: all 0.2s;
+        }
+        
+        button:hover { border-color: var(--accent); filter: brightness(1.2); }
+        button.active { background-color: var(--accent-dark); border-color: var(--accent); color: white; box-shadow: 0 0 10px rgba(56, 189, 248, 0.3); }
+
+        .btn-tool { background-color: #1e293b; font-size: 0.78rem; padding: 5px 10px; }
+        .btn-tool.on { background-color: #0f766e; border-color: #2dd4bf; color: #fff; }
+
+        .player-bar {
+            background-color: var(--bg-sub);
+            padding: 7px 18px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 15px;
+            border-bottom: 1px solid var(--border-color);
+            flex-wrap: wrap;
+        }
+
+        .player-left { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+        
+        .rx-badge {
+            padding: 3px 8px;
+            border-radius: 4px;
+            font-size: 0.75rem;
+            font-weight: bold;
+            background: #1e293b;
+            color: #64748b;
+            border: 1px solid #334155;
+            transition: all 0.1s;
+        }
+        .rx-badge.talking {
+            background: #dc2626;
+            color: #ffffff;
+            border-color: #f87171;
+            box-shadow: 0 0 10px rgba(239, 68, 68, 0.7);
+        }
+
+        #status { font-size: 0.85rem; color: var(--accent); font-weight: bold; }
+        audio { height: 32px; outline: none; }
+
+        .metar-bar {
+            background-color: rgba(0, 0, 0, 0.45);
+            padding: 5px 18px;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 0.82rem;
+            color: var(--text-muted);
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .visualizer-box {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(0,0,0,0.5);
+            padding: 3px 10px;
+            border-radius: 5px;
+            border: 1px solid var(--border-color);
+        }
+        canvas { width: 180px; height: 28px; display: block; }
+
+        .radar-container { flex-grow: 1; width: 100%; position: relative; }
+        iframe { width: 100%; height: 100%; border: none; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="title-area">
+            <h1>ATC COMMAND v2.0</h1>
+            <div class="zulu-clock" id="zulu-time">00:00:00 Z</div>
+            <button class="btn-tool" onclick="toggleTheme()" id="btn-theme">🟢 Radar Night Mode</button>
+        </div>
+        
+        <div class="controls">
+            <button onclick="selectAirport('timisoara', 'Timisoara Turn (120.100)', 45.8099, 21.3379, 11)" id="btn-timisoara">🇷🇴 Timisoara</button>
+            <button onclick="selectAirport('otopeni_twr', 'Otopeni Turn (118.805)', 44.5711, 26.0850, 11)" id="btn-otopeni_twr">🇷🇴 Otopeni Turn</button>
+            <button onclick="selectAirport('bucuresti_rdr', 'Bucuresti Radar (121.175)', 45.2000, 25.5000, 7)" id="btn-bucuresti_rdr">🇷🇴 Bucuresti Radar</button>
+            <button onclick="selectAirport('cluj', 'Cluj-Napoca (118.705)', 46.7852, 23.6862, 11)" id="btn-cluj">🇷🇴 Cluj</button>
+            <button onclick="selectAirport('jfk', 'New York JFK Turn', 40.6413, -73.7781, 11)" id="btn-jfk">🇺🇸 NY JFK</button>
+            <button onclick="selectAirport('lax', 'Los Angeles LAX', 33.9416, -118.4085, 11)" id="btn-lax">🇺🇸 LA LAX</button>
+            <button onclick="selectAirport('amsterdam', 'Amsterdam Schiphol', 52.3105, 4.7683, 10)" id="btn-amsterdam">🇳🇱 Amsterdam</button>
+            <button onclick="selectAirport('londra', 'Londra Heathrow', 51.4700, -0.4543, 10)" id="btn-londra">🇬🇧 Londra</button>
+            <button onclick="selectAirport('tokyo', 'Tokyo Haneda', 35.5494, 139.7798, 10)" id="btn-tokyo">🇯🇵 Tokyo</button>
+        </div>
+    </header>
+
+    <div class="player-bar">
+        <div class="player-left">
+            <span class="rx-badge" id="rx-led">RX IDLE</span>
+            <span id="status">Selecteaza o frecventa</span>
+            <audio id="atc-player" controls crossorigin="anonymous"></audio>
+            <button class="btn-tool" onclick="syncLive()">⚡ SYNC LIVE</button>
+            <button class="btn-tool" onclick="toggleVoiceFilter()" id="btn-filter">🎙️ Filtru Voce: OFF</button>
+        </div>
+
+        <div class="visualizer-box">
+            <canvas id="spectrum" width="180" height="28"></canvas>
+        </div>
+    </div>
+
+    <div class="metar-bar">
+        <span id="metar-text">METAR: Selecteaza un aeroport pentru buletinul meteo oficial...</span>
+        <span>Harta: Airplanes.live ADS-B</span>
+    </div>
+
+    <div class="radar-container">
+        <iframe id="radar-map"></iframe>
+    </div>
+
+    <script>
+        const MAP_HOST = "https:\x2f\x2fglobe.airplanes.live\x2f";
+        let audioCtx, analyser, source, highpass, lowpass, isAudioInit = false, filterOn = false;
+
+        // 1. Ceas UTC (Zulu Time)
+        function updateZuluClock() {
+            const now = new Date();
+            const h = String(now.getUTCHours()).padStart(2, '0');
+            const m = String(now.getUTCMinutes()).padStart(2, '0');
+            const s = String(now.getUTCSeconds()).padStart(2, '0');
+            document.getElementById('zulu-time').innerText = `${h}:${m}:${s} UTC (Z)`;
+        }
+        setInterval(updateZuluClock, 1000);
+        updateZuluClock();
+
+        // Harta porneste centrata pe vestul Romaniei (Timisoara / Caransebes)
+        window.onload = function() {
+            document.getElementById('radar-map').src = MAP_HOST + "?lat=45.6&lon=21.8&zoom=8";
+        };
+
+        // 2. Schimbare tema Radar Night Vision
+        function toggleTheme() {
+            document.body.classList.toggle('radar-green');
+            const isGreen = document.body.classList.contains('radar-green');
+            document.getElementById('btn-theme').innerText = isGreen ? "🔵 Standard Blue" : "🟢 Radar Night Mode";
+        }
+
+        // 3. Initializare motor audio + Filtru de voce aviatie (300Hz - 3000Hz)
+        function initAudioEngine() {
+            if (isAudioInit) return;
+            const player = document.getElementById('atc-player');
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            
+            source = audioCtx.createMediaElementSource(player);
+            analyser = audioCtx.createAnalyser();
+            analyser.fftSize = 64;
+
+            // Filtre pentru curatarea zgomotului de fond
+            highpass = audioCtx.createBiquadFilter();
+            highpass.type = "highpass";
+            highpass.frequency.value = 10; // Dezactivat initial
+
+            lowpass = audioCtx.createBiquadFilter();
+            lowpass.type = "lowpass";
+            lowpass.frequency.value = 20000; // Dezactivat initial
+
+            source.connect(highpass);
+            highpass.connect(lowpass);
+            lowpass.connect(analyser);
+            analyser.connect(audioCtx.destination);
+
+            isAudioInit = true;
+            drawSpectrum();
+        }
+
+        function toggleVoiceFilter() {
+            initAudioEngine();
+            filterOn = !filterOn;
+            const btn = document.getElementById('btn-filter');
+            if (filterOn) {
+                highpass.frequency.value = 320;  // Taie huruitul jos
+                lowpass.frequency.value = 3200;  // Taie fasaitul inalt
+                btn.innerText = "🎙️ Filtru Voce: ON";
+btn.classList.add('on');
+} else {
+highpass.frequency.value = 10;
+lowpass.frequency.value = 20000;
+btn.innerText = "🎙️ Filtru Voce: OFF";
+btn.classList.remove('on');
+}
+}
+// 4. Spectru Audio + Bec RX ACTIVE cand vorbeste cineva
+function drawSpectrum() {
+requestAnimationFrame(drawSpectrum);
+const canvas = document.getElementById('spectrum');
+const ctx = canvas.getContext('2d');
+const bufferLength = analyser.frequencyBinCount;
+const dataArray = new Uint8Array(bufferLength);
+analyser.getByteFrequencyData(dataArray);
+ctx.fillStyle = 'rgba(0, 0, 0, 0.85)';
+ctx.fillRect(0, 0, canvas.width, canvas.height);
+const isGreen = document.body.classList.contains('radar-green');
+const barWidth = (canvas.width / bufferLength) * 1.5;
+let x = 0;
+let totalVolume = 0;
+for (let i = 0; i < bufferLength; i++) {
+totalVolume += dataArray[i];
+const barHeight = (dataArray[i] / 255) * canvas.height;
+ctx.fillStyle = isGreen ? '#4ade80' : '#38bdf8';
+ctx.fillRect(x, canvas.height - barHeight, barWidth - 2, barHeight);
+x += barWidth;
+}
+// Aprinde becul RX ACTIVE daca volumul trece de pragul de liniste
+const rxLed = document.getElementById('rx-led');
+if (totalVolume > 450) {
+rxLed.innerText = "🔴 RX ACTIVE";
+rxLed.classList.add('talking');
+} else {
+rxLed.innerText = "RX IDLE";
+rxLed.classList.remove('talking');
+}
+}
+// 5. Sync Live
+function syncLive() {
+const player = document.getElementById('atc-player');
+if (player.buffered.length > 0) {
+player.currentTime = player.buffered.end(player.buffered.length - 1);
+player.play();
+}
+}
+// 6. Selectare aeroport + incarcare METAR
+function selectAirport(code, name, lat, lon, zoom) {
+initAudioEngine();
+if (audioCtx && audioCtx.state === 'suspended') {
+audioCtx.resume();
+}
+document.querySelectorAll('.controls button').forEach(btn => btn.classList.remove('active'));
+document.getElementById('btn-' + code).classList.add('active');
+const statusEl = document.getElementById('status');
+statusEl.innerText = "Frecventa: " + name;
+const player = document.getElementById('atc-player');
+player.src = "/stream/" + code;
+player.load();
+player.play().catch(e => {
+statusEl.innerText = "Apasa Play pe bara audio";
+});
+// Centreaza harta
+const map = document.getElementById('radar-map');
+map.src = MAP_HOST + "?lat=" + lat + "&lon=" + lon + "&zoom=" + zoom;
+// Cere vremea oficiala METAR din Python
+document.getElementById('metar-text').innerText = "METAR: Se descarca datele meteo...";
+fetch('/metar/' + code)
+.then(res => res.json())
+.then(data => {
+document.getElementById('metar-text').innerText = "METAR: " + data.metar;
+});
+}
+</script>
+</body>
+</html>
+
