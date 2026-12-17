@@ -3,16 +3,16 @@ from curl_cffi import requests
 
 app = Flask(__name__)
 
-# Codurile canalelor active de pe LiveATC
+# Codurile canalelor active de pe LiveATC (actualizate)
 FEEDS = {
     "timisoara": "lrtr",
     "otopeni_twr": "lrop2",
     "bucuresti_rdr": "lrop_rdr",
-    "cluj": "lrcl1",
+    "cluj": "lrcl_twr",
     "jfk": "kjfk9_s",
-    "lax": "klax_twr",
-    "amsterdam": "eham01_twr",
-    "londra": "egll_twr",
+    "lax": "klax_twr_n",
+    "amsterdam": "eham_app",
+    "londra": "lszh_app",
     "tokyo": "rjtt_twr"
 }
 
@@ -25,7 +25,7 @@ ICAO_CODES = {
     "jfk": "KJFK",
     "lax": "KLAX",
     "amsterdam": "EHAM",
-    "londra": "EGLL",
+    "londra": "LSZH",
     "tokyo": "RJTT"
 }
 
@@ -85,4 +85,5 @@ def proxy_stream(airport):
 
 if __name__ == '__main__':
     print("=== ATC COMMAND CENTER v2.0 (TIMISOARA + RADAR + METAR) A PORNIT ===")
-    app.run(port=5000, threaded=True)
+    app.run(host='0.0.0.0', port=5000, threaded=True)
+
