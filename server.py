@@ -1,204 +1,255 @@
-import os
 import re
-import time
-import subprocess
-import collections
-import imageio_ffmpeg
 from flask import Flask, Response, send_file, stream_with_context, jsonify
-from curl_cffi import requests, CurlMime
+from curl_cffi import requests
 
 app = Flask(__name__)
 
-# Cheia se incarca automat din Render (Environment Variables)
-GROQ_API_KEY = os.environ.get("GROQ_API_KEY", "")
-
-FFMPEG_EXE = imageio_ffmpeg.get_ffmpeg_exe()
-
-FEEDS = {
-    "timisoara": "lrtr",
-    "otopeni_twr": "lrop2",
-    "bucuresti_rdr": "lrop_rdr",
-    "cluj": "lrcl",
-    "jfk": "kjfk_twr",
-    "lax": "klax_twr",
-    "dublin": "eidw_twr",
-    "zurich": "lszh_twr",
-    "tokyo": "rjtt_twr"
-}
-
-ICAO_CODES = {
-    "timisoara": "LRTR", "otopeni_twr": "LROP", "bucuresti_rdr": "LROP",
-    "cluj": "LRCL", "jfk": "KJFK", "lax": "KLAX",
-    "dublin": "EIDW", "zurich": "LSZH", "tokyo": "RJTT"
+AIRPORTS = {
+    "otopeni_twr": {"icao": "LROP", "feed": "lrop2"},
+    "otopeni_all": {"icao": "LROP", "feed": "lrop"},
+    "bucuresti_rdr": {"icao": "LROP", "feed": "lrop_rdr"},
+    "timisoara": {"icao": "LRTR", "feed": "lrtr"},
+    "dublin": {"icao": "EIDW", "feed": "eidw3"},
+    "zurich": {"icao": "LSZH", "feed": "lszh_twr"},
+    "frankfurt": {"icao": "EDDF", "feed": "eddf_twr"},
+    "prague": {"icao": "LKPR", "feed": "lkpr_twr"},
+    "warsaw": {"icao": "EPWA", "feed": "epwa_twr"},
+    "jfk": {"icao": "KJFK", "feed": "kjfk_twr"},
+    "lax": {"icao": "KLAX", "feed": "klax3"},
+    "atlanta": {"icao": "KATL", "feed": "katl_twr"},
+    "chicago": {"icao": "KORD", "feed": "kord_twr"},
+    "toronto": {"icao": "CYYZ", "feed": "cyyz_twr"},
+    "tokyo": {"icao": "RJTT", "feed": "rjtt_twr"},
+    "sydney": {"icao": "YSSY", "feed": "yssy_twr"}
 }
 
 URL_CACHE = {}
-LIVE_AUDIO_BUFFER = {}
 
 @app.route('/')
 def home():
     return send_file('index.html')
 
-def decode_metar_ro(raw):
-    if not raw or "indisponibile" in raw or "Eroare" in raw:
-        return "Date meteo indisponibile momentan."
+def decode_metar(raw):
+    if not raw or "unavailable" in raw.lower() or "error" in raw.lower():
+        return "Weather data temporarily unavailable."
     parts = []
     w = re.search(r'\b(\d{3}|VRB)(\d{2,3})(?:G(\d{2,3}))?KT\b', raw)
     if w:
-        dir_str = "variabil" if w.group(1) == "VRB" else f"din {w.group(1)}°"
+        dir_str = "variable" if w.group(1) == "VRB" else f"from {w.group(1)}°"
         kmh = round(int(w.group(2)) * 1.852)
-        gust = f" (rafale {round(int(w.group(3))*1.852)} km/h)" if w.group(3) else ""
-        parts.append(f"💨 Vant: {kmh} km/h {dir_str}{gust}")
+        gust = f" (gusts {round(int(w.group(3))*1.852)} km/h)" if w.group(3) else ""
+        parts.append(f"💨 Wind: {kmh} km/h {dir_str}{gust}")
     if " 9999 " in raw or "CAVOK" in raw:
-        parts.append("👁️ Vizibilitate: >10 km (Senin)")
+        parts.append("👁️ Visibility: >10 km (Clear)")
     else:
         v = re.search(r'\b(\d{4})\b', raw)
         if v and int(v.group(1)) < 9999:
-            parts.append(f"👁️ Vizibilitate: {v.group(1)} m")
+            parts.append(f"👁️ Visibility: {v.group(1)} m")
     t = re.search(r'\b(M?\d{2})/(M?\d{2})\b', raw)
     if t:
-        parts.append(f"🌡️ Temp: {t.group(1).replace('M', '-')}°C (Roua: {t.group(2).replace('M', '-')}°C)")
+        parts.append(f"🌡️ Temp: {t.group(1).replace('M', '-')}°C (Dew: {t.group(2).replace('M', '-')}°C)")
     q = re.search(r'\bQ(\d{4})\b', raw)
     if q:
-        parts.append(f"🧭 Presiune: {q.group(1)} hPa")
+        parts.append(f"🧭 QNH: {q.group(1)} hPa")
     else:
         a = re.search(r'\bA(\d{4})\b', raw)
         if a:
-            parts.append(f"🧭 Presiune: {round(int(a.group(1)) / 100 * 33.8639)} hPa")
-    return " | ".join(parts) if parts else "Conditii normale de zbor"
+            parts.append(f"🧭 QNH: {round(int(a.group(1)) / 100 * 33.8639)} hPa")
+    return " | ".join(parts) if parts else "Normal flight conditions"
 
-def get_active_url(feed_name):
-    if feed_name in URL_CACHE:
-        return URL_CACHE[feed_name]
-    pls_url = "https:\x2f\x2fwww.liveatc.net\x2fplay\x2f" + feed_name + ".pls"
+def discover_feeds_for_icao(icao):
+    found = []
     try:
-        resp = requests.get(pls_url, impersonate="chrome120", timeout=5)
-        for line in resp.text.splitlines():
-            if line.startswith("File1="):
-                found = line.split("=", 1)[1].strip()
-                URL_CACHE[feed_name] = found
-                return found
+        search_url = "https:\x2f\x2fwww.liveatc.net\x2fsearch\x2f?icao=" + icao.lower()
+        r = requests.get(search_url, impersonate="chrome120", timeout=6)
+        for m in re.findall(r'/play/([a-zA-Z0-9_]+)\.pls', r.text):
+            if m not in found:
+                found.append(m)
     except Exception:
         pass
-    mirrors = [
-        "http:\x2f\x2fd.liveatc.net\x2f" + feed_name,
-        "http:\x2f\x2fs1-bos.liveatc.net\x2f" + feed_name,
-        "http:\x2f\x2fs1-lax.liveatc.net\x2f" + feed_name,
-        "http:\x2f\x2fs1-fmt2.liveatc.net\x2f" + feed_name
-    ]
-    for url in mirrors:
+    return found
+
+def find_working_atc_stream(airport_key):
+    info = AIRPORTS.get(airport_key)
+    if info:
+        primary_feed = info["feed"]
+        icao = info["icao"]
+    else:
+        # Cautare dinamica dupa orice cod ICAO de 4 litere (ex: LOWW, LTFM)
+        icao = airport_key.upper()
+        primary_feed = airport_key.lower() + "_twr"
+
+    if airport_key in URL_CACHE:
         try:
-            r = requests.get(url, impersonate="chrome120", stream=True, timeout=4, verify=False)
-            if r.status_code == 200:
-                r.close()
-                URL_CACHE[feed_name] = url
-                return url
+            req = requests.get(URL_CACHE[airport_key], impersonate="chrome120", stream=True, timeout=4, verify=False)
+            if req.status_code == 200:
+                return req
+            req.close()
         except Exception:
-            continue
+            URL_CACHE.pop(airport_key, None)
+
+    feeds_to_try = [primary_feed, icao.lower()]
+    for f in discover_feeds_for_icao(icao):
+        if f not in feeds_to_try:
+            feeds_to_try.append(f)
+
+    for feed_name in feeds_to_try:
+        candidates = []
+        pls_url = "https:\x2f\x2fwww.liveatc.net\x2fplay\x2f" + feed_name + ".pls"
+        try:
+            resp = requests.get(pls_url, impersonate="chrome120", timeout=4)
+            for line in resp.text.splitlines():
+                if line.startswith("File1="):
+                    candidates.append(line.split("=", 1)[1].strip())
+        except Exception:
+            pass
+
+        candidates.extend([
+            "http:\x2f\x2fd.liveatc.net\x2f" + feed_name,
+            "http:\x2f\x2fs1-bos.liveatc.net\x2f" + feed_name,
+            "http:\x2f\x2fs1-lax.liveatc.net\x2f" + feed_name,
+            "http:\x2f\x2fs1-fmt2.liveatc.net\x2f" + feed_name,
+            "http:\x2f\x2fs1-dal.liveatc.net\x2f" + feed_name,
+            "http:\x2f\x2fs1-atl.liveatc.net\x2f" + feed_name
+        ])
+
+        for url in candidates:
+            try:
+                req = requests.get(url, impersonate="chrome120", stream=True, timeout=4, verify=False)
+                if req.status_code == 200:
+                    URL_CACHE[airport_key] = url
+                    return req
+                req.close()
+            except Exception:
+                continue
     return None
+
+@app.route('/lookup/<icao>')
+def lookup_icao(icao):
+    code = icao.strip().upper()
+    if len(code) != 4:
+        return jsonify({"ok": False})
+    try:
+        url = f"https:\x2f\x2faviationweather.gov\x2fapi\x2fdata\x2fmetar?ids={code}&format=json"
+        r = requests.get(url, impersonate="chrome120", timeout=6, verify=False)
+        data = r.json()
+        if data and len(data) > 0:
+            item = data[0]
+            return jsonify({
+                "ok": True,
+                "icao": code,
+                "name": item.get("name", code + " Airport"),
+                "lat": item.get("lat", 45.0),
+                "lon": item.get("lon", 25.0)
+            })
+    except Exception:
+        pass
+    return jsonify({"ok": False})
 
 @app.route('/metar/<airport>')
 def get_metar(airport):
-    icao = ICAO_CODES.get(airport)
-    if not icao:
-        return jsonify({"raw": "Fara date", "decoded": ""})
+    info = AIRPORTS.get(airport)
+    icao = info["icao"] if info else airport.upper()
     try:
         url = "https:\x2f\x2faviationweather.gov\x2fapi\x2fdata\x2fmetar?ids=" + icao
         r = requests.get(url, impersonate="chrome120", timeout=6, verify=False)
         raw = r.text.strip()
         if not raw:
-            return jsonify({"raw": f"{icao}: Date indisponibile", "decoded": ""})
-        return jsonify({"raw": raw, "decoded": decode_metar_ro(raw)})
+            return jsonify({"raw": f"{icao}: Data unavailable", "decoded": ""})
+        return jsonify({"raw": raw, "decoded": decode_metar(raw)})
     except Exception:
-        return jsonify({"raw": f"{icao}: Eroare retea meteo", "decoded": ""})
+        return jsonify({"raw": f"{icao}: Weather network error", "decoded": ""})
 
-@app.route('/transcribe/<airport>')
-def transcribe_atc(airport):
-    if not GROQ_API_KEY:
-        return jsonify({"text": ""})
-    time.sleep(6.0)
-    buf = LIVE_AUDIO_BUFFER.get(airport)
-    if not buf or len(buf) == 0:
-        return jsonify({"text": ""})
-    
-    raw_bytes = b"".join(list(buf))
-    buf.clear()
-
-    mp = None
+@app.route('/traffic/<lat>/<lon>')
+def get_traffic_data(lat, lon):
+    aircraft_list = []
+    emergencies = []
+    # Sursa 1: Airplanes.live
     try:
-        cmd = [
-            FFMPEG_EXE, "-err_detect", "ignore_err", "-f", "mp3", "-i", "pipe:0",
-            "-af", "highpass=f=250,lowpass=f=3500,dynaudnorm",
-            "-f", "wav", "-ar", "16000", "-ac", "1", "pipe:1"
-        ]
-        proc = subprocess.run(cmd, input=raw_bytes, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
-        wav_data = proc.stdout
+        url1 = f"https:\x2f\x2fapi.airplanes.live\x2fv2\x2fpoint\x2f{lat}\x2f{lon}\x2f80"
+        r1 = requests.get(url1, impersonate="chrome120", timeout=5)
+        if r1.status_code == 200:
+            raw_ac = r1.json().get("ac", [])
+            for a in raw_ac:
+                alt = a.get("alt_baro", 0)
+                if alt == "ground":
+                    alt_num = 0
+                else:
+                    try:
+                        alt_num = int(alt)
+                    except Exception:
+                        alt_num = 99999
+                sq = str(a.get("squawk", ""))
+                cs = str(a.get("flight", "")).strip() or str(a.get("r", "N/A")).strip()
+                item = {
+                    "callsign": cs,
+                    "type": a.get("t", "---"),
+                    "alt": "GND" if alt == "ground" else f"{alt_num} ft",
+                    "alt_num": alt_num,
+                    "spd": round(a.get("gs", 0)),
+                    "squawk": sq,
+                    "lat": a.get("lat"),
+                    "lon": a.get("lon")
+                }
+                aircraft_list.append(item)
+                if sq in ["7700", "7600", "7500"]:
+                    emergencies.append(item)
+            aircraft_list.sort(key=lambda x: x["alt_num"])
+            return jsonify({"count": len(aircraft_list), "aircraft": aircraft_list[:25], "emergencies": emergencies})
+    except Exception:
+        pass
 
-        if len(wav_data) < 10000:
-            return jsonify({"text": ""})
+    # Sursa 2 (Rezerva): OpenSky Network
+    try:
+        la, lo = float(lat), float(lon)
+        url2 = f"https:\x2f\x2fopensky-network.org\x2fapi\x2fstates\x2fall?lamin={la-1.2}&lomin={lo-1.5}&lamax={la+1.2}&lomax={lo+1.5}"
+        r2 = requests.get(url2, impersonate="chrome120", timeout=6)
+        if r2.status_code == 200:
+            states = r2.json().get("states") or []
+            for s in states:
+                alt_ft = round((s[7] or 0) * 3.28084)
+                sq = str(s[14] or "")
+                cs = str(s[1] or "N/A").strip()
+                item = {
+                    "callsign": cs,
+                    "type": "ADS-B",
+                    "alt": "GND" if s[8] else f"{alt_ft} ft",
+                    "alt_num": 0 if s[8] else alt_ft,
+                    "spd": round((s[9] or 0) * 1.94384),
+                    "squawk": sq,
+                    "lat": s[6],
+                    "lon": s[5]
+                }
+                aircraft_list.append(item)
+                if sq in ["7700", "7600", "7500"]:
+                    emergencies.append(item)
+            aircraft_list.sort(key=lambda x: x["alt_num"])
+            return jsonify({"count": len(aircraft_list), "aircraft": aircraft_list[:25], "emergencies": emergencies})
+    except Exception:
+        pass
 
-        mp = CurlMime()
-        mp.addpart(name="file", content_type="audio/wav", filename="atc.wav", data=wav_data)
-        mp.addpart(name="model", data=b"whisper-large-v3-turbo")
-        mp.addpart(name="language", data=b"en")
-        mp.addpart(name="prompt", data=b"Air traffic control tower, cleared for takeoff, runway, flight level, squawk, Tarom, Wizz Air, Lufthansa, Delta, roger.")
-
-        groq_url = "https:\x2f\x2fapi." + "groq.com\x2fopenai\x2fv1\x2faudio\x2ftranscriptions"
-        headers = {"Authorization": f"Bearer {GROQ_API_KEY}"}
-        r = requests.post(groq_url, headers=headers, multipart=mp, timeout=10)
-        
-        if r.status_code != 200:
-            print(f"[GROQ EROARE {r.status_code}] {r.text}")
-            return jsonify({"text": ""})
-
-        text = r.json().get("text", "").strip()
-        ignore_list = [
-            "thank you.", "thank you", "you", "bye.", "you.",
-            "air traffic control tower, cleared for takeoff, runway, flight level, squawk, tarom, wizz air, lufthansa, delta, roger."
-        ]
-        if len(text) > 3 and text.lower() not in ignore_list:
-            print(f"[WHISPER AI {airport.upper()}] >>> {text}")
-            return jsonify({"text": text})
-
-    except Exception as e:
-        print(f"[AI INFO] {e}")
-    finally:
-        if mp:
-            mp.close()
-    return jsonify({"text": ""})
+    return jsonify({"count": "--", "aircraft": [], "emergencies": []})
 
 @app.route('/stream/<airport>')
 def proxy_stream(airport):
-    feed = FEEDS.get(airport)
-    if not feed:
-        return "Canal inexistent", 404
-    url = get_active_url(feed)
-    if not url:
-        return "Servere ocupate", 502
-
-    LIVE_AUDIO_BUFFER[airport] = collections.deque(maxlen=450)
-
-    try:
-        req = requests.get(url, impersonate="chrome120", stream=True, timeout=15, verify=False)
-        def generate():
-            try:
-                for chunk in req.iter_content(chunk_size=256):
-                    if chunk:
-                        LIVE_AUDIO_BUFFER[airport].append(chunk)
-                        yield chunk
-            finally:
-                req.close()
-        return Response(
-            stream_with_context(generate()),
-            content_type="audio/mpeg",
-            headers={"Cache-Control": "no-cache, no-store", "X-Accel-Buffering": "no"}
-        )
-    except Exception:
-        URL_CACHE.pop(feed, None)
-        return "Eroare conexiune", 502
+    req = find_working_atc_stream(airport)
+    if not req:
+        return "Feeds currently offline", 502
+    def generate():
+        try:
+            for chunk in req.iter_content(chunk_size=256):
+                if chunk:
+                    yield chunk
+        finally:
+            req.close()
+    return Response(
+        stream_with_context(generate()),
+        content_type="audio/mpeg",
+        headers={"Cache-Control": "no-cache, no-store, must-revalidate", "X-Accel-Buffering": "no"}
+    )
 
 if __name__ == '__main__':
-    print("=== ATC COMMAND CENTER v9.2 (SECURE ENV KEY) A PORNIT ===")
+    print("=== ATC COMMAND CENTER v13.0 (PRO AVIATION SUITE) A PORNIT ===")
     app.run(host='0.0.0.0', port=5000, threaded=True)
 
 

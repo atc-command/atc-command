@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="ro">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ATC Command Center v6.0 // AI Live Radar</title>
+<title>ATC Command Center // Pro Aviation Suite</title>
 <style>
 :root {
   --bg-main: #0b0f19; --bg-panel: #111827; --bg-sub: #0f172a;
@@ -17,122 +17,339 @@ body.radar-green {
 }
 * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', sans-serif; }
 body { background: var(--bg-main); color: var(--text); display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
-header { background: var(--bg-panel); padding: 8px 15px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
-.title-area { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+header { background: var(--bg-panel); padding: 8px 14px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+.title-area { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
 .title-area h1 { font-size: 1rem; color: var(--accent); letter-spacing: 1px; }
-.zulu-clock { background: rgba(0,0,0,0.5); border: 1px solid var(--accent-dark); padding: 3px 9px; border-radius: 5px; font-family: monospace; font-size: 0.9rem; font-weight: bold; color: var(--accent); }
-.controls { display: flex; gap: 5px; flex-wrap: wrap; }
-button { background: rgba(30,41,59,0.75); color: var(--text); border: 1px solid var(--border); padding: 5px 10px; border-radius: 5px; cursor: pointer; font-size: 0.8rem; font-weight: 600; transition: 0.2s; }
+.zulu-clock { background: rgba(0,0,0,0.5); border: 1px solid var(--accent-dark); padding: 3px 8px; border-radius: 5px; font-family: monospace; font-size: 0.85rem; font-weight: bold; color: var(--accent); }
+.traffic-badge { background: rgba(15, 118, 110, 0.3); border: 1px solid #14b8a6; padding: 3px 8px; border-radius: 5px; font-size: 0.78rem; font-weight: bold; color: #2dd4bf; cursor: pointer; }
+
+.selectors-area { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.selector-group { display: flex; align-items: center; gap: 5px; background: rgba(0,0,0,0.35); padding: 3px 7px; border-radius: 6px; border: 1px solid var(--border); }
+.selector-label { font-size: 0.72rem; color: var(--muted); font-weight: bold; text-transform: uppercase; }
+input[type="text"] { background: #020617; color: var(--accent); border: 1px solid var(--accent-dark); padding: 3px 7px; border-radius: 4px; width: 68px; font-family: monospace; font-weight: bold; text-transform: uppercase; font-size: 0.8rem; }
+
+button { background: rgba(30,41,59,0.75); color: var(--text); border: 1px solid var(--border); padding: 5px 9px; border-radius: 5px; cursor: pointer; font-size: 0.78rem; font-weight: 600; transition: 0.2s; }
 button:hover { border-color: var(--accent); filter: brightness(1.2); }
-button.active { background: var(--accent-dark); border-color: var(--accent); color: #fff; box-shadow: 0 0 10px rgba(56,189,248,0.3); }
-.btn-tool { background: #1e293b; font-size: 0.76rem; padding: 4px 9px; }
+.btn-tool { background: #1e293b; font-size: 0.75rem; padding: 4px 8px; }
 .btn-tool.on { background: #0f766e; border-color: #2dd4bf; color: #fff; }
 .btn-rec.recording { background: #dc2626; border-color: #f87171; color: #fff; animation: pulse 1s infinite; }
-@keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.6; } 100% { opacity: 1; } }
+@keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.5; } 100% { opacity: 1; } }
 
-.player-bar { background: var(--bg-sub); padding: 6px 15px; display: flex; align-items: center; justify-content: space-between; gap: 10px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+.emergency-banner { background: #991b1b; color: #fff; padding: 6px 14px; font-weight: bold; font-size: 0.85rem; display: none; justify-content: space-between; align-items: center; border-bottom: 2px solid #f87171; animation: pulse 1.2s infinite; }
+.emergency-banner.active { display: flex; }
+
+.player-bar { background: var(--bg-sub); padding: 6px 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
 .com-box { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .com-tag { background: var(--accent-dark); color: #fff; padding: 2px 6px; border-radius: 4px; font-size: 0.72rem; font-weight: bold; }
 .rx-badge { padding: 3px 7px; border-radius: 4px; font-size: 0.72rem; font-weight: bold; background: #1e293b; color: #64748b; border: 1px solid #334155; }
 .rx-badge.talking { background: #dc2626; color: #fff; border-color: #f87171; }
-audio { height: 28px; outline: none; max-width: 210px; }
-select { background: #1e293b; color: var(--text); border: 1px solid var(--border); padding: 4px 8px; border-radius: 4px; font-size: 0.78rem; }
+audio { height: 28px; outline: none; max-width: 200px; }
+select { background: #1e293b; color: var(--text); border: 1px solid var(--accent-dark); padding: 4px 7px; border-radius: 4px; font-size: 0.78rem; font-weight: 600; cursor: pointer; }
 
-.metar-bar { background: rgba(0,0,0,0.65); padding: 6px 15px; border-bottom: 1px solid var(--accent-dark); display: none; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+.metar-bar { background: rgba(0,0,0,0.65); padding: 6px 14px; border-bottom: 1px solid var(--accent-dark); display: none; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
 .metar-bar.visible { display: flex; }
-.metar-decoded { font-size: 0.86rem; color: var(--accent); font-weight: 600; }
-.metar-raw { font-family: monospace; font-size: 0.75rem; color: var(--muted); }
+.metar-decoded { font-size: 0.85rem; color: var(--accent); font-weight: 600; }
+.metar-raw { font-family: monospace; font-size: 0.74rem; color: var(--muted); }
 
 .main-workspace { flex-grow: 1; display: flex; width: 100%; position: relative; overflow: hidden; }
 .radar-container { flex-grow: 1; height: 100%; position: relative; }
 iframe { width: 100%; height: 100%; border: none; }
 
-.transcript-drawer { width: 350px; background: var(--bg-panel); border-left: 1px solid var(--border); display: none; flex-direction: column; height: 100%; }
-.transcript-drawer.open { display: flex; }
-.drawer-header { padding: 10px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; font-size: 0.82rem; font-weight: bold; color: var(--accent); }
-.transcript-feed { flex-grow: 1; padding: 10px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; font-family: monospace; font-size: 0.82rem; }
-.msg-item { background: rgba(0,0,0,0.45); border-left: 3px solid var(--accent); padding: 7px 9px; border-radius: 4px; line-height: 1.35; }
-.msg-time { color: var(--muted); font-size: 0.7rem; margin-bottom: 3px; }
-.drawer-footer { padding: 8px; border-top: 1px solid var(--border); display: flex; gap: 6px; justify-content: space-between; }
-canvas { width: 140px; height: 26px; display: block; background: rgba(0,0,0,0.5); border-radius: 4px; }
+.side-drawer { width: 340px; background: var(--bg-panel); border-left: 1px solid var(--border); display: none; flex-direction: column; height: 100%; overflow-y: auto; padding: 10px; gap: 10px; font-size: 0.8rem; }
+.side-drawer.open { display: flex; }
+.guide-box { background: rgba(0,0,0,0.4); border: 1px solid var(--border); border-radius: 6px; padding: 9px; }
+.guide-box h3 { color: var(--accent); font-size: 0.84rem; margin-bottom: 6px; border-bottom: 1px solid var(--border); padding-bottom: 4px; }
+.nato-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 10px; font-family: monospace; font-size: 0.75rem; }
+.squawk-item { margin-bottom: 4px; line-height: 1.3; }
+.squawk-code { color: #f87171; font-weight: bold; font-family: monospace; }
+
+table.traffic-tbl { width: 100%; border-collapse: collapse; font-family: monospace; font-size: 0.76rem; }
+table.traffic-tbl th { text-align: left; color: var(--muted); border-bottom: 1px solid var(--border); padding: 4px; }
+table.traffic-tbl td { padding: 5px 4px; border-bottom: 1px solid rgba(255,255,255,0.05); cursor: pointer; }
+table.traffic-tbl tr:hover td { background: rgba(56, 189, 248, 0.15); color: #fff; }
+canvas { width: 130px; height: 26px; display: block; background: rgba(0,0,0,0.5); border-radius: 4px; }
 </style>
 </head>
 <body>
+<div class="emergency-banner" id="emergency-banner">
+  <span id="emergency-text">🚨 EMERGENCY SQUAWK DETECTED!</span>
+  <button class="btn-tool" onclick="document.getElementById('emergency-banner').classList.remove('active')">✖</button>
+</div>
 <header>
   <div class="title-area">
-    <h1>ATC COMMAND v6.0</h1>
+    <h1>ATC COMMAND</h1>
     <div class="zulu-clock" id="zulu-time">00:00:00 Z</div>
-    <button class="btn-tool" onclick="toggleTheme()" id="btn-theme">🟢 Night Mode</button>
-    <button class="btn-tool" onclick="toggleMeteoBar()" id="btn-meteo">🌡️ Meteo Live</button>
-    <button class="btn-tool" onclick="toggleDrawer()" id="btn-drawer">📝 Live Mesaje</button>
+    <div class="traffic-badge" id="traffic-badge" onclick="toggleTrafficDrawer()" title="Click for Live Aircraft List">✈️ Zone: -- aircraft</div>
+    <select id="lang-select" onchange="changeLanguage(this.value)">
+      <option value="en" selected>🇬🇧 EN</option>
+      <option value="ro">🇷🇴 RO</option>
+      <option value="es">🇪🇸 ES</option>
+      <option value="fr">🇫🇷 FR</option>
+      <option value="de">🇩🇪 DE</option>
+      <option value="it">🇮🇹 IT</option>
+      <option value="pt">🇵🇹 PT</option>
+      <option value="tr">🇹🇷 TR</option>
+      <option value="ar">🇸🇦 AR</option>
+    </select>
+    <button class="btn-tool" onclick="toggleTheme()" id="btn-theme">🟢 Night</button>
+    <button class="btn-tool" onclick="toggleMeteoBar()" id="btn-meteo">🌡️ Weather</button>
+    <button class="btn-tool" onclick="toggleTrafficDrawer()" id="btn-traffic">📋 Traffic List</button>
+    <button class="btn-tool" onclick="toggleGuide()" id="btn-guide">📖 Guide</button>
   </div>
-  <div class="controls">
-    <button onclick="selectAirport('timisoara','Timisoara (120.100)',45.8099,21.3379,11)" id="btn-timisoara">🇷🇴 Timisoara</button>
-    <button onclick="selectAirport('otopeni_twr','Otopeni Turn (118.805)',44.5711,26.0850,11)" id="btn-otopeni_twr">🇷🇴 Otopeni</button>
-    <button onclick="selectAirport('bucuresti_rdr','Bucuresti Radar',45.2000,25.5000,7)" id="btn-bucuresti_rdr">🇷🇴 Buc Radar</button>
-    <button onclick="selectAirport('cluj','Cluj (118.705)',46.7852,23.6862,11)" id="btn-cluj">🇷🇴 Cluj</button>
-    <button onclick="selectAirport('jfk','NY JFK Turn',40.6413,-73.7781,11)" id="btn-jfk">🇺🇸 NY JFK</button>
-    <button onclick="selectAirport('lax','LA LAX Turn',33.9416,-118.4085,11)" id="btn-lax">🇺🇸 LA LAX</button>
-    <button onclick="selectAirport('dublin','Dublin Tower',53.4213,-6.2701,10)" id="btn-dublin">🇮🇪 Dublin</button>
-    <button onclick="selectAirport('zurich','Zurich Tower',47.4647,8.5492,10)" id="btn-zurich">🇨🇭 Zurich</button>
-    <button onclick="selectAirport('tokyo','Tokyo Haneda',35.5494,139.7798,10)" id="btn-tokyo">🇯🇵 Tokyo</button>
+
+  <div class="selectors-area">
+    <div class="selector-group">
+      <span class="selector-label" id="lbl-atc-select">📡 ATC:</span>
+      <select id="airport-select" onchange="onSelectAirportDropdown(this.value)">
+        <option value="" id="opt-choose-atc">-- Select Tower / Radar --</option>
+        <optgroup label="🇷🇴 Romania">
+          <option value="otopeni_twr">🇷🇴 Bucharest Otopeni Tower</option>
+          <option value="otopeni_all">🇷🇴 Bucharest Otopeni Combined</option>
+          <option value="bucuresti_rdr">🇷🇴 Bucharest ACC Radar</option>
+          <option value="timisoara">🇷🇴 Timisoara Tower</option>
+        </optgroup>
+        <optgroup label="🇪🇺 Europe">
+          <option value="dublin">🇮🇪 Dublin Tower / Approach</option>
+          <option value="zurich">🇨🇭 Zurich Tower</option>
+          <option value="frankfurt">🇩🇪 Frankfurt Tower</option>
+          <option value="prague">🇨🇿 Prague Tower / Radar</option>
+          <option value="warsaw">🇵🇱 Warsaw Chopin Tower</option>
+        </optgroup>
+        <optgroup label="🌎 North America">
+          <option value="jfk">🇺🇸 New York JFK Tower</option>
+          <option value="lax">🇺🇸 Los Angeles LAX Tower</option>
+          <option value="atlanta">🇺🇸 Atlanta Hartsfield Tower</option>
+          <option value="chicago">🇺🇸 Chicago O'Hare Tower</option>
+          <option value="toronto">🇨🇦 Toronto Pearson Tower</option>
+        </optgroup>
+        <optgroup label="🌏 Asia & Pacific">
+          <option value="tokyo">🇯🇵 Tokyo Haneda Tower</option>
+          <option value="sydney">🇦🇺 Sydney Kingsford Tower</option>
+        </optgroup>
+      </select>
+    </div>
+
+    <div class="selector-group">
+      <span class="selector-label">🔍 ICAO:</span>
+      <input type="text" id="icao-input" placeholder="EGLL" maxlength="4" onkeydown="if(event.key==='Enter') searchCustomIcao()">
+      <button class="btn-tool" onclick="searchCustomIcao()">GO</button>
+    </div>
+
+    <div class="selector-group">
+      <span class="selector-label" id="lbl-map-select">🗺️ VIEW:</span>
+      <select id="map-mode-select" onchange="changeMapMode(this.value)">
+        <option value="adsb" selected>✈️ Airplanes.live</option>
+        <option value="adsbfi">📡 ADSB.fi Radar</option>
+        <option value="rainviewer">🌧️ RainViewer Meteo</option>
+        <option value="windy">💨 Windy Wind</option>
+      </select>
+    </div>
   </div>
 </header>
-
 <div class="player-bar">
   <div class="com-box">
     <span class="com-tag">COM 1</span>
     <span class="rx-badge" id="rx-led">RX IDLE</span>
-    <span id="status" style="font-size:0.82rem;font-weight:bold;color:var(--accent)">Alege turnul</span>
+    <span id="status" style="font-size:0.82rem;font-weight:bold;color:var(--accent)">Select a frequency</span>
     <audio id="atc-player" controls crossorigin="anonymous"></audio>
     <button class="btn-tool" onclick="syncLive()">⚡ SYNC</button>
-    <button class="btn-tool" onclick="toggleVoiceFilter()" id="btn-filter">🎙️ Filtru: OFF</button>
+    <button class="btn-tool" onclick="toggleVoiceFilter()" id="btn-filter">🎙️ Filter: OFF</button>
     <button class="btn-tool btn-rec" onclick="toggleRecording()" id="btn-rec">🔴 REC</button>
   </div>
-
   <div class="com-box">
-    <span class="com-tag" style="background:#0f766e">COM 2 (DUAL)</span>
+    <span class="com-tag" style="background:#0f766e">COM 2</span>
     <select id="com2-select" onchange="changeCom2()">
-      <option value="">-- Frecventa 2 oprita --</option>
-      <option value="timisoara">🇷🇴 Timisoara Turn</option>
-      <option value="otopeni_twr">🇷🇴 Otopeni Turn</option>
-      <option value="bucuresti_rdr">🇷🇴 Bucuresti Radar</option>
-      <option value="cluj">🇷🇴 Cluj Turn</option>
-      <option value="jfk">🇺🇸 NY JFK</option>
-      <option value="dublin">🇮🇪 Dublin</option>
+      <option value="" id="opt-com2-off">-- COM 2 Off --</option>
+      <option value="otopeni_twr">🇷🇴 Otopeni Tower</option>
+      <option value="otopeni_all">🇷🇴 Otopeni All</option>
+      <option value="bucuresti_rdr">🇷🇴 Bucharest Radar</option>
+      <option value="timisoara">🇷🇴 Timisoara</option>
+      <option value="dublin">🇮🇪 Dublin Tower</option>
+      <option value="jfk">🇺🇸 NY JFK Tower</option>
+      <option value="lax">🇺🇸 LA LAX Tower</option>
+      <option value="tokyo">🇯🇵 Tokyo Haneda</option>
     </select>
     <audio id="com2-player" controls style="display:none"></audio>
-    <canvas id="spectrum" width="140" height="26"></canvas>
+    <canvas id="spectrum" width="130" height="26"></canvas>
   </div>
 </div>
 
 <div class="metar-bar" id="metar-bar">
-  <div class="metar-decoded" id="metar-decoded">Selecteaza un aeroport pentru datele meteo live...</div>
+  <div class="metar-decoded" id="metar-decoded">Select an airport for live weather...</div>
   <div class="metar-raw" id="metar-raw"></div>
 </div>
 
 <div class="main-workspace">
   <div class="radar-container"><iframe id="radar-map"></iframe></div>
-  <div class="transcript-drawer" id="transcript-drawer">
-    <div class="drawer-header">
-      <span>📡 TRANSCRIERE AI LIVE (PILOTI / TURN)</span>
-      <button class="btn-tool" onclick="toggleAiTranscribe()" id="btn-speech">🤖 AI Transcrie: OFF</button>
+
+  <!-- Sertar 1: Tabel Live cu Avioanele din Zona -->
+  <div class="side-drawer" id="traffic-drawer">
+    <div class="guide-box">
+      <h3 id="t-list-title">✈️ LIVE AIRCRAFT IN ZONE (CLICK TO FOCUS)</h3>
+      <table class="traffic-tbl">
+        <thead>
+          <tr><th>CALLSIGN</th><th>TYPE</th><th>ALT</th><th>SPD</th><th>SQK</th></tr>
+        </thead>
+        <tbody id="traffic-tbody">
+          <tr><td colspan="5">Loading aircraft...</td></tr>
+        </tbody>
+      </table>
     </div>
-    <div class="transcript-feed" id="transcript-feed">
-      <div class="msg-item"><div class="msg-time">SISTEM AI</div>Apasa pe <b>AI Transcrie</b> pentru a traduce vocea pilotilor si a turnului in text live (cifre, indicative, piste).</div>
+  </div>
+
+  <!-- Sertar 2: Ghid ATC & Coduri Squawk -->
+  <div class="side-drawer" id="guide-drawer">
+    <div class="guide-box">
+      <h3 id="g-squawk-title">🚨 EMERGENCY SQUAWK CODES</h3>
+      <div class="squawk-item"><span class="squawk-code">7700</span> — General Emergency (Mayday / Pan-Pan)</div>
+      <div class="squawk-item"><span class="squawk-code">7600</span> — Radio Failure (Lost Communications)</div>
+      <div class="squawk-item"><span class="squawk-code">7500</span> — Aircraft Hijacking</div>
     </div>
-    <div class="drawer-footer">
-      <button class="btn-tool" onclick="clearTranscript()">🗑️ Sterge</button>
-      <button class="btn-tool" onclick="downloadTranscript()">💾 Salveaza .TXT</button>
+    <div class="guide-box">
+      <h3 id="g-nato-title">🔤 NATO PHONETIC ALPHABET</h3>
+      <div class="nato-grid">
+        <div><b>A</b> - Alpha</div><div><b>N</b> - November</div>
+        <div><b>B</b> - Bravo</div><div><b>O</b> - Oscar</div>
+        <div><b>C</b> - Charlie</div><div><b>P</b> - Papa</div>
+        <div><b>D</b> - Delta</div><div><b>Q</b> - Quebec</div>
+        <div><b>E</b> - Echo</div><div><b>R</b> - Romeo</div>
+        <div><b>F</b> - Foxtrot</div><div><b>S</b> - Sierra</div>
+        <div><b>G</b> - Golf</div><div><b>T</b> - Tango</div>
+        <div><b>H</b> - Hotel</div><div><b>U</b> - Uniform</div>
+        <div><b>I</b> - India</div><div><b>V</b> - Victor</div>
+        <div><b>J</b> - Juliett</div><div><b>W</b> - Whiskey</div>
+        <div><b>K</b> - Kilo</div><div><b>X</b> - X-ray</div>
+        <div><b>L</b> - Lima</div><div><b>Y</b> - Yankee</div>
+        <div><b>M</b> - Mike</div><div><b>Z</b> - Zulu</div>
+      </div>
+    </div>
+    <div class="guide-box">
+      <h3 id="g-terms-title">✈️ COMMON ATC PHRASES</h3>
+      <div class="squawk-item"><b>Cleared for takeoff</b> — Authorized to depart</div>
+      <div class="squawk-item"><b>Hold short</b> — Stop before runway line</div>
+      <div class="squawk-item"><b>Go around</b> — Abort landing and climb</div>
+      <div class="squawk-item"><b>Flight Level (FL350)</b> — Altitude 35,000 ft</div>
+      <div class="squawk-item"><b>Roger / Wilco</b> — Received / Will comply</div>
     </div>
   </div>
 </div>
+
 <script>
-const ADSB_HOST = "https:\x2f\x2fglobe.airplanes.live\x2f";
+const ADSB_HOST = "https:\x2f\x2fglobe." + "airplanes.live\x2f";
+const ADSBFI_HOST = "https:\x2f\x2fglobe." + "adsb.fi\x2f";
+const RAIN_HOST = "https:\x2f\x2fwww." + "rainviewer.com\x2fmap.html";
+const WINDY_HOST = "https:\x2f\x2fembed." + "windy.com\x2fembed2.html";
+
+const AIRPORT_DATA = {
+  otopeni_twr: { name: "Bucharest Otopeni Tower", lat: 44.5711, lon: 26.0850, zoom: 11 },
+  otopeni_all: { name: "Bucharest Otopeni Combined", lat: 44.5711, lon: 26.0850, zoom: 10 },
+  bucuresti_rdr: { name: "Bucharest ACC Radar", lat: 45.2000, lon: 25.5000, zoom: 7 },
+  timisoara: { name: "Timisoara Tower", lat: 45.8099, lon: 21.3379, zoom: 11 },
+  dublin: { name: "Dublin Tower", lat: 53.4213, lon: -6.2701, zoom: 10 },
+  zurich: { name: "Zurich Tower", lat: 47.4647, lon: 8.5492, zoom: 10 },
+  frankfurt: { name: "Frankfurt Tower", lat: 50.0379, lon: 8.5622, zoom: 10 },
+  prague: { name: "Prague Tower", lat: 50.1008, lon: 14.2600, zoom: 10 },
+  warsaw: { name: "Warsaw Chopin Tower", lat: 52.1672, lon: 20.9679, zoom: 10 },
+  jfk: { name: "New York JFK Tower", lat: 40.6413, lon: -73.7781, zoom: 11 },
+  lax: { name: "Los Angeles LAX Tower", lat: 33.9416, lon: -118.4085, zoom: 11 },
+  atlanta: { name: "Atlanta Hartsfield Tower", lat: 33.6407, lon: -84.4277, zoom: 11 },
+  chicago: { name: "Chicago O'Hare Tower", lat: 41.9742, lon: -87.9073, zoom: 11 },
+  toronto: { name: "Toronto Pearson Tower", lat: 43.6777, lon: -79.6248, zoom: 10 },
+  tokyo: { name: "Tokyo Haneda Tower", lat: 35.5494, lon: 139.7798, zoom: 10 },
+  sydney: { name: "Sydney Kingsford Tower", lat: -33.9399, lon: 151.1753, zoom: 10 }
+};
+
 let audioCtx, analyser, source, highpass, lowpass, destStream, mediaRecorder;
-let recordedChunks = [], isAudioInit = false, filterOn = false, isRecording = false;
-let currentCode = "timisoara", currentStationName = "Timisoara (120.100)";
-let aiTranscribeActive = false, aiLoopRunning = false;
+let recordedChunks = new Array();
+let isAudioInit = false, filterOn = false, isRecording = false;
+let currentCode = "otopeni_twr", currentStationName = "Select a frequency";
+let currentLat = 44.5711, currentLon = 26.0850, currentZoom = 11, currentMapMode = "adsb";
+let currentLang = "en", currentTrafficCount = "--";
+const I18N = {
+  en: {
+    zone: "Zone", aircraft: "aircraft", night: "🟢 Night", blue: "🔵 Blue",
+    meteo: "🌡️ Weather", traffic: "📋 Traffic List", guide: "📖 Guide", selectFreq: "Select a frequency",
+    chooseAtc: "-- Select Tower / Radar --", atcLbl: "📡 ATC:", mapLbl: "🗺️ VIEW:",
+    filterOff: "🎙️ Filter: OFF", filterOn: "🎙️ Filter: ON", com2Off: "-- COM 2 Off --",
+    sqTitle: "🚨 EMERGENCY SQUAWK CODES", natoTitle: "🔤 NATO PHONETIC ALPHABET", termsTitle: "✈️ COMMON ATC PHRASES"
+  },
+  ro: {
+    zone: "Zonă", aircraft: "avioane", night: "🟢 Noapte", blue: "🔵 Albastru",
+    meteo: "🌡️ Meteo", traffic: "📋 Listă Avioane", guide: "📖 Ghid", selectFreq: "Selectează frecvență",
+    chooseAtc: "-- Alege Turn / Radar --", atcLbl: "📡 ATC:", mapLbl: "🗺️ HARTĂ:",
+    filterOff: "🎙️ Filtru: OPRIT", filterOn: "🎙️ Filtru: PORNIT", com2Off: "-- COM 2 Oprit --",
+    sqTitle: "🚨 CODURI SQUAWK URGENȚĂ", natoTitle: "🔤 ALFABET FONETIC AVIAȚIE", termsTitle: "✈️ TERMENI FRECVENȚI ATC"
+  },
+  es: {
+    zone: "Zona", aircraft: "aviones", night: "🟢 Noche", blue: "🔵 Azul",
+    meteo: "🌡️ Clima", traffic: "📋 Lista Vuelos", guide: "📖 Guía", selectFreq: "Selecciona frecuencia",
+    chooseAtc: "-- Elegir Torre / Radar --", atcLbl: "📡 ATC:", mapLbl: "🗺️ MAPA:",
+    filterOff: "🎙️ Filtro: OFF", filterOn: "🎙️ Filtro: ON", com2Off: "-- COM 2 Apagado --",
+    sqTitle: "🚨 CÓDIGOS SQUAWK EMERGENCIA", natoTitle: "🔤 ALFABETO FONÉTICO OTAN", termsTitle: "✈️ FRASES COMUNES ATC"
+  },
+  fr: {
+    zone: "Zone", aircraft: "avions", night: "🟢 Nuit", blue: "🔵 Bleu",
+    meteo: "🌡️ Météo", traffic: "📋 Liste Vols", guide: "📖 Guide", selectFreq: "Choisir fréquence",
+    chooseAtc: "-- Choisir Tour / Radar --", atcLbl: "📡 ATC:", mapLbl: "🗺️ CARTE:",
+    filterOff: "🎙️ Filtre: OFF", filterOn: "🎙️ Filtre: ON", com2Off: "-- COM 2 Éteint --",
+    sqTitle: "🚨 CODES SQUAWK URGENCE", natoTitle: "🔤 ALPHABET PHONÉTIQUE OTAN", termsTitle: "✈️ PHRASES COURANTES ATC"
+  },
+  de: {
+    zone: "Zone", aircraft: "Flugzeuge", night: "🟢 Nacht", blue: "🔵 Blau",
+    meteo: "🌡️ Wetter", traffic: "📋 Flugliste", guide: "📖 Handbuch", selectFreq: "Frequenz wählen",
+    chooseAtc: "-- Turm / Radar wählen --", atcLbl: "📡 ATC:", mapLbl: "🗺️ KARTE:",
+    filterOff: "🎙️ Filter: AUS", filterOn: "🎙️ Filter: EIN", com2Off: "-- COM 2 Aus --",
+    sqTitle: "🚨 NOTFALL-SQUAWK-CODES", natoTitle: "🔤 NATO-BUCHSTABIERTAFEL", termsTitle: "✈️ HÄUFIGE ATC-BEGRIFFE"
+  },
+  it: {
+    zone: "Zona", aircraft: "aerei", night: "🟢 Notte", blue: "🔵 Blu",
+    meteo: "🌡️ Meteo", traffic: "📋 Lista Voli", guide: "📖 Guida", selectFreq: "Seleziona frequenza",
+    chooseAtc: "-- Scegli Torre / Radar --", atcLbl: "📡 ATC:", mapLbl: "🗺️ MAPPA:",
+    filterOff: "🎙️ Filtro: OFF", filterOn: "🎙️ Filtro: ON", com2Off: "-- COM 2 Spento --",
+    sqTitle: "🚨 CODICI SQUAWK EMERGENZA", natoTitle: "🔤 ALFABETO FONETICO NATO", termsTitle: "✈️ FRASI COMUNI ATC"
+  },
+  pt: {
+    zone: "Zona", aircraft: "aviões", night: "🟢 Noite", blue: "🔵 Azul",
+    meteo: "🌡️ Clima", traffic: "📋 Lista Voos", guide: "📖 Guia", selectFreq: "Selecione frequência",
+    chooseAtc: "-- Escolher Torre / Radar --", atcLbl: "📡 ATC:", mapLbl: "🗺️ MAPA:",
+    filterOff: "🎙️ Filtro: OFF", filterOn: "🎙️ Filtro: ON", com2Off: "-- COM 2 Desligado --",
+    sqTitle: "🚨 CÓDIGOS SQUAWK EMERGÊNCIA", natoTitle: "🔤 ALFABETO FONÉTICO OTAN", termsTitle: "✈️ FRASES COMUNS ATC"
+  },
+  tr: {
+    zone: "Bölge", aircraft: "uçak", night: "🟢 Gece", blue: "🔵 Mavi",
+    meteo: "🌡️ Hava", traffic: "📋 Uçuş Listesi", guide: "📖 Rehber", selectFreq: "Frekans seçin",
+    chooseAtc: "-- Kule / Radar Seç --", atcLbl: "📡 ATC:", mapLbl: "🗺️ HARİTA:",
+    filterOff: "🎙️ Filtre: KAPALI", filterOn: "🎙️ Filtre: AÇIK", com2Off: "-- COM 2 Kapalı --",
+    sqTitle: "🚨 ACİL SQUAWK KODLARI", natoTitle: "🔤 NATO FONETİK ALFABESİ", termsTitle: "✈️ YAYGIN ATC TERİMLERİ"
+  },
+  ar: {
+    zone: "المنطقة", aircraft: "طائرة", night: "🟢 ليلي", blue: "🔵 أزرق",
+    meteo: "🌡️ الطقس", traffic: "📋 قائمة الطائرات", guide: "📖 دليل", selectFreq: "اختر التردد",
+    chooseAtc: "-- اختر البرج --", atcLbl: "📡 ATC:", mapLbl: "🗺️ الخريطة:",
+    filterOff: "🎙️ فلتر: إيقاف", filterOn: "🎙️ فلتر: تشغيل", com2Off: "-- COM 2 مغلق --",
+    sqTitle: "🚨 رموز الطوارئ SQUAWK", natoTitle: "🔤 الأبجدية الصوتية", termsTitle: "✈️ مصطلحات المراقبة"
+  }
+};
+
+function changeLanguage(lang) {
+  currentLang = lang;
+  const t = I18N[lang] || I18N.en;
+  document.documentElement.lang = lang;
+  document.getElementById('traffic-badge').innerText = `✈️ ${t.zone}: ${currentTrafficCount} ${t.aircraft}`;
+  const isGreen = document.body.classList.contains('radar-green');
+  document.getElementById('btn-theme').innerText = isGreen ? t.blue : t.night;
+  document.getElementById('btn-meteo').innerText = t.meteo;
+  document.getElementById('btn-traffic').innerText = t.traffic;
+  document.getElementById('btn-guide').innerText = t.guide;
+  document.getElementById('lbl-atc-select').innerText = t.atcLbl;
+  document.getElementById('lbl-map-select').innerText = t.mapLbl;
+  document.getElementById('opt-choose-atc').innerText = t.chooseAtc;
+  document.getElementById('btn-filter').innerText = filterOn ? t.filterOn : t.filterOff;
+  document.getElementById('opt-com2-off').innerText = t.com2Off;
+  document.getElementById('g-squawk-title').innerText = t.sqTitle;
+  document.getElementById('g-nato-title').innerText = t.natoTitle;
+  document.getElementById('g-terms-title').innerText = t.termsTitle;
+}
 
 function getUtcString() {
   const n = new Date();
@@ -141,24 +358,105 @@ function getUtcString() {
 setInterval(() => { document.getElementById('zulu-time').innerText = getUtcString() + " (Z)"; }, 1000);
 
 window.onload = function() {
-  document.getElementById('radar-map').src = ADSB_HOST + "?lat=45.6&lon=21.8&zoom=8";
+  updateMapFrame();
   fetchMeteoData();
+  fetchTrafficData();
 };
 
 setInterval(() => {
-  if (document.getElementById('metar-bar').classList.contains('visible')) {
-    fetchMeteoData();
-  }
+  if (document.getElementById('metar-bar').classList.contains('visible')) fetchMeteoData();
 }, 45000);
+setInterval(fetchTrafficData, 20000);
+
+async function fetchTrafficData() {
+  const t = I18N[currentLang] || I18N.en;
+  try {
+    const r = await fetch(`/traffic/${currentLat}/${currentLon}`);
+    const d = await r.json();
+    currentTrafficCount = d.count;
+    document.getElementById('traffic-badge').innerText = `✈️ ${t.zone}: ${currentTrafficCount} ${t.aircraft}`;
+
+    const banner = document.getElementById('emergency-banner');
+    if (d.emergencies && d.emergencies.length > 0) {
+      const em = d.emergencies[0];
+      document.getElementById('emergency-text').innerText = `🚨 ALERT: Flight ${em.callsign} (${em.type}) squawking ${em.squawk} at ${em.alt}!`;
+      banner.classList.add('active');
+    } else {
+      banner.classList.remove('active');
+    }
+
+    const tbody = document.getElementById('traffic-tbody');
+    const list = d.aircraft || new Array();
+    if (list.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="5">No aircraft in range</td></tr>';
+    } else {
+      tbody.innerHTML = '';
+      list.forEach(ac => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td style="color:var(--accent);font-weight:bold">${ac.callsign}</td><td>${ac.type}</td><td>${ac.alt}</td><td>${ac.spd}kt</td><td>${ac.squawk}</td>`;
+        tr.onclick = () => {
+          if (ac.lat && ac.lon) {
+            currentLat = ac.lat; currentLon = ac.lon; currentZoom = 12;
+            updateMapFrame();
+          }
+        };
+        tbody.appendChild(tr);
+      });
+    }
+  } catch (e) {}
+}
+
+async function searchCustomIcao() {
+  const input = document.getElementById('icao-input');
+  const code = input.value.trim().toUpperCase();
+  if (code.length !== 4) return;
+  const st = document.getElementById('status');
+  st.innerText = "Searching " + code + "...";
+  try {
+    const res = await fetch('/lookup/' + code);
+    const info = await res.json();
+    if (info.ok) {
+      currentCode = code.toLowerCase();
+      currentStationName = `${info.icao} (${info.name})`;
+      st.innerText = currentStationName;
+      const p = document.getElementById('atc-player');
+      p.src = "/stream/" + currentCode;
+      p.load();
+      p.play().catch(() => { st.innerText = "Press Play on COM 1"; });
+      currentLat = info.lat; currentLon = info.lon; currentZoom = 11;
+      updateMapFrame();
+      fetchMeteoData();
+      fetchTrafficData();
+    } else {
+      st.innerText = "ICAO not found: " + code;
+    }
+  } catch (e) {
+    st.innerText = "Search error";
+  }
+}
 
 function fetchMeteoData() {
   if (!currentCode) return;
   fetch('/metar/' + currentCode).then(r => r.json()).then(d => {
-    document.getElementById('metar-decoded').innerText = `${d.decoded}  (Actualizat: ${getUtcString()})`;
+    document.getElementById('metar-decoded').innerText = `${d.decoded}  (Updated: ${getUtcString()})`;
     document.getElementById('metar-raw').innerText = d.raw;
   });
 }
 
+function changeMapMode(mode) { currentMapMode = mode; updateMapFrame(); }
+
+function updateMapFrame() {
+  const frame = document.getElementById('radar-map');
+  if (currentMapMode === "adsb") {
+    frame.src = ADSB_HOST + "?lat=" + currentLat + "&lon=" + currentLon + "&zoom=" + currentZoom;
+  } else if (currentMapMode === "adsbfi") {
+    frame.src = ADSBFI_HOST + "?lat=" + currentLat + "&lon=" + currentLon + "&zoom=" + currentZoom;
+  } else if (currentMapMode === "rainviewer") {
+    frame.src = `${RAIN_HOST}?loc=${currentLat},${currentLon},${currentZoom}&oFa=0&oC=1&oU=0&oCS=1&oF=0&oAP=1&c=3&o=83&lm=1&layer=radar&sm=1&sn=1`;
+  } else if (currentMapMode === "windy") {
+    frame.src = `${WINDY_HOST}?lat=${currentLat}&lon=${currentLon}&zoom=${currentZoom}&level=surface&overlay=wind&product=ecmwf&menu=&message=true`;
+  }
+}
 function toggleMeteoBar() {
   const bar = document.getElementById('metar-bar');
   bar.classList.toggle('visible');
@@ -167,56 +465,29 @@ function toggleMeteoBar() {
   if (isVis) fetchMeteoData();
 }
 
+function toggleTrafficDrawer() {
+  const tr = document.getElementById('traffic-drawer');
+  const gd = document.getElementById('guide-drawer');
+  gd.classList.remove('open');
+  document.getElementById('btn-guide').classList.remove('on');
+  tr.classList.toggle('open');
+  document.getElementById('btn-traffic').classList.toggle('on', tr.classList.contains('open'));
+}
+
+function toggleGuide() {
+  const tr = document.getElementById('traffic-drawer');
+  const gd = document.getElementById('guide-drawer');
+  tr.classList.remove('open');
+  document.getElementById('btn-traffic').classList.remove('on');
+  gd.classList.toggle('open');
+  document.getElementById('btn-guide').classList.toggle('on', gd.classList.contains('open'));
+}
+
 function toggleTheme() {
   document.body.classList.toggle('radar-green');
+  const t = I18N[currentLang] || I18N.en;
   const isGreen = document.body.classList.contains('radar-green');
-  document.getElementById('btn-theme').innerText = isGreen ? "🔵 Standard Blue" : "🟢 Night Mode";
-}
-
-function toggleDrawer() {
-  const d = document.getElementById('transcript-drawer');
-  d.classList.toggle('open');
-  document.getElementById('btn-drawer').classList.toggle('on', d.classList.contains('open'));
-}
-
-function addLogMessage(sender, text) {
-  const feed = document.getElementById('transcript-feed');
-  const item = document.createElement('div');
-  item.className = 'msg-item';
-  item.innerHTML = `<div class="msg-time">${getUtcString()} // ${sender}</div><div style="color:#fff">${text}</div>`;
-  feed.appendChild(item);
-  feed.scrollTop = feed.scrollHeight;
-}
-
-async function runAiTranscriptionLoop() {
-  if (aiLoopRunning) return;
-  aiLoopRunning = true;
-  while (aiTranscribeActive) {
-    try {
-      const res = await fetch('/transcribe/' + currentCode);
-      const data = await res.json();
-      if (data.text && aiTranscribeActive) {
-        addLogMessage(currentStationName, data.text);
-      }
-    } catch (e) {
-      await new Promise(r => setTimeout(r, 2000));
-    }
-  }
-  aiLoopRunning = false;
-}
-
-function toggleAiTranscribe() {
-  aiTranscribeActive = !aiTranscribeActive;
-  const btn = document.getElementById('btn-speech');
-  if (aiTranscribeActive) {
-    btn.innerText = "🔴 AI Transcrie: ON";
-    btn.classList.add('on');
-    addLogMessage("AI ENGINE", "Ascult fluxul audio de pe " + currentStationName + "...");
-    runAiTranscriptionLoop();
-  } else {
-    btn.innerText = "🤖 AI Transcrie: OFF";
-    btn.classList.remove('on');
-  }
+  document.getElementById('btn-theme').innerText = isGreen ? t.blue : t.night;
 }
 
 function initAudioEngine() {
@@ -231,7 +502,6 @@ function initAudioEngine() {
   lowpass = audioCtx.createBiquadFilter();
   lowpass.type = "lowpass"; lowpass.frequency.value = 20000;
   destStream = audioCtx.createMediaStreamDestination();
-
   source.connect(highpass);
   highpass.connect(lowpass);
   lowpass.connect(analyser);
@@ -244,10 +514,11 @@ function initAudioEngine() {
 function toggleVoiceFilter() {
   initAudioEngine();
   filterOn = !filterOn;
+  const t = I18N[currentLang] || I18N.en;
   const btn = document.getElementById('btn-filter');
   highpass.frequency.value = filterOn ? 320 : 10;
   lowpass.frequency.value = filterOn ? 3200 : 20000;
-  btn.innerText = filterOn ? "🎙️ Filtru: ON" : "🎙️ Filtru: OFF";
+  btn.innerText = filterOn ? t.filterOn : t.filterOff;
   btn.classList.toggle('on', filterOn);
 }
 
@@ -255,7 +526,7 @@ function toggleRecording() {
   initAudioEngine();
   const btn = document.getElementById('btn-rec');
   if (!isRecording) {
-    recordedChunks = [];
+    recordedChunks = new Array();
     mediaRecorder = new MediaRecorder(destStream.stream);
     mediaRecorder.ondataavailable = e => { if (e.data.size > 0) recordedChunks.push(e.data); };
     mediaRecorder.onstop = () => {
@@ -318,34 +589,26 @@ function changeCom2() {
   p2.play().catch(() => {});
 }
 
-function selectAirport(code, name, lat, lon, zoom) {
+function onSelectAirportDropdown(code) {
+  if (!code || !AIRPORT_DATA[code]) return;
+  const info = AIRPORT_DATA[code];
   initAudioEngine();
   if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
-  document.querySelectorAll('.controls button').forEach(b => b.classList.remove('active'));
-  document.getElementById('btn-' + code).classList.add('active');
   currentCode = code;
-  currentStationName = name;
+  currentStationName = info.name;
   const st = document.getElementById('status');
-  st.innerText = name;
+  st.innerText = info.name;
   const p = document.getElementById('atc-player');
   p.src = "/stream/" + code;
   p.load();
-  p.play().catch(() => { st.innerText = "Apasa Play pe COM 1"; });
-
-  document.getElementById('radar-map').src = ADSB_HOST + "?lat=" + lat + "&lon=" + lon + "&zoom=" + zoom;
+  p.play().catch(() => { st.innerText = "Press Play on COM 1"; });
+  currentLat = info.lat; currentLon = info.lon; currentZoom = info.zoom;
+  updateMapFrame();
   fetchMeteoData();
-}
-
-function clearTranscript() { document.getElementById('transcript-feed').innerHTML = ''; }
-
-function downloadTranscript() {
-  const text = document.getElementById('transcript-feed').innerText;
-  const blob = new Blob([text], { type: 'text/plain' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `ATC_Log_${Date.now()}.txt`;
-  a.click();
+  fetchTrafficData();
 }
 </script>
 </body>
 </html>
+
+
