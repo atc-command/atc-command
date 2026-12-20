@@ -25,6 +25,12 @@ AIRPORTS = {
 
 URL_CACHE = {}
 
+ATC_HEADERS = {
+    "Referer": "https:\x2f\x2fwww.liveatc.net\x2f",
+    "Origin": "https:\x2f\x2fwww.liveatc.net",
+    "Icy-MetaData": "0"
+}
+
 @app.route('/')
 def home():
     return send_file('index.html')
@@ -61,7 +67,7 @@ def discover_feeds_for_icao(icao):
     found = []
     try:
         search_url = "https:\x2f\x2fwww.liveatc.net\x2fsearch\x2f?icao=" + icao.lower()
-        r = requests.get(search_url, impersonate="chrome120", timeout=6)
+        r = requests.get(search_url, headers=ATC_HEADERS, impersonate="chrome120", timeout=6)
         for m in re.findall(r'/play/([a-zA-Z0-9_]+)\.pls', r.text):
             if m not in found:
                 found.append(m)
@@ -69,60 +75,72 @@ def discover_feeds_for_icao(icao):
         pass
     return found
 
+def test_and_open_stream(url):
+    try:
+        req = requests.get(url, headers=ATC_HEADERS, impersonate="chrome120", stream=True, timeout=4, verify=False)
+        if req.status_code == 200:
+            iterator = req.iter_content(chunk_size=512)
+            first_chunk = next(iterator, None)
+            if first_chunk and len(first_chunk) > 64:
+                return req, first_chunk, iterator
+        req.close()
+    except Exception:
+        pass
+    return None, None, None
 def find_working_atc_stream(airport_key):
     info = AIRPORTS.get(airport_key)
     if info:
         primary_feed = info["feed"]
         icao = info["icao"]
     else:
-        # Cautare dinamica dupa orice cod ICAO de 4 litere (ex: LOWW, LTFM)
         icao = airport_key.upper()
         primary_feed = airport_key.lower() + "_twr"
 
     if airport_key in URL_CACHE:
-        try:
-            req = requests.get(URL_CACHE[airport_key], impersonate="chrome120", stream=True, timeout=4, verify=False)
-            if req.status_code == 200:
-                return req
-            req.close()
-        except Exception:
-            URL_CACHE.pop(airport_key, None)
+        req, first_chunk, iterator = test_and_open_stream(URL_CACHE[airport_key])
+        if req:
+            return req, first_chunk, iterator
+        URL_CACHE.pop(airport_key, None)
 
-    feeds_to_try = [primary_feed, icao.lower()]
+    feeds_to_try = [primary_feed, icao.lower(), icao.lower() + "1", icao.lower() + "2", icao.lower() + "3"]
     for f in discover_feeds_for_icao(icao):
         if f not in feeds_to_try:
             feeds_to_try.append(f)
+
+    mirrors = [
+        "http:\x2f\x2fd.liveatc.net\x2f",
+        "http:\x2f\x2fs1-bos.liveatc.net\x2f",
+        "http:\x2f\x2fs1-lax.liveatc.net\x2f",
+        "http:\x2f\x2fs1-fmt2.liveatc.net\x2f",
+        "http:\x2f\x2fs1-dal.liveatc.net\x2f",
+        "http:\x2f\x2fs1-atl.liveatc.net\x2f",
+        "http:\x2f\x2fs1-ewr.liveatc.net\x2f",
+        "http:\x2f\x2fs1-nyc.liveatc.net\x2f",
+        "http:\x2f\x2fs1-lon.liveatc.net\x2f"
+    ]
 
     for feed_name in feeds_to_try:
         candidates = []
         pls_url = "https:\x2f\x2fwww.liveatc.net\x2fplay\x2f" + feed_name + ".pls"
         try:
-            resp = requests.get(pls_url, impersonate="chrome120", timeout=4)
+            resp = requests.get(pls_url, headers=ATC_HEADERS, impersonate="chrome120", timeout=4)
             for line in resp.text.splitlines():
                 if line.startswith("File1="):
                     candidates.append(line.split("=", 1)[1].strip())
         except Exception:
             pass
 
-        candidates.extend([
-            "http:\x2f\x2fd.liveatc.net\x2f" + feed_name,
-            "http:\x2f\x2fs1-bos.liveatc.net\x2f" + feed_name,
-            "http:\x2f\x2fs1-lax.liveatc.net\x2f" + feed_name,
-            "http:\x2f\x2fs1-fmt2.liveatc.net\x2f" + feed_name,
-            "http:\x2f\x2fs1-dal.liveatc.net\x2f" + feed_name,
-            "http:\x2f\x2fs1-atl.liveatc.net\x2f" + feed_name
-        ])
+        for m in mirrors:
+            candidates.append(m + feed_name)
 
         for url in candidates:
-            try:
-                req = requests.get(url, impersonate="chrome120", stream=True, timeout=4, verify=False)
-                if req.status_code == 200:
-                    URL_CACHE[airport_key] = url
-                    return req
-                req.close()
-            except Exception:
-                continue
-    return None
+            req, first_chunk, iterator = test_and_open_stream(url)
+            if req:
+                URL_CACHE[airport_key] = url
+                print(f"[STREAM ACTIV] {airport_key} -> {url}")
+                return req, first_chunk, iterator
+
+    return None, None, None
 
 @app.route('/lookup/<icao>')
 def lookup_icao(icao):
@@ -164,7 +182,6 @@ def get_metar(airport):
 def get_traffic_data(lat, lon):
     aircraft_list = []
     emergencies = []
-    # Sursa 1: Airplanes.live
     try:
         url1 = f"https:\x2f\x2fapi.airplanes.live\x2fv2\x2fpoint\x2f{lat}\x2f{lon}\x2f80"
         r1 = requests.get(url1, impersonate="chrome120", timeout=5)
@@ -172,13 +189,7 @@ def get_traffic_data(lat, lon):
             raw_ac = r1.json().get("ac", [])
             for a in raw_ac:
                 alt = a.get("alt_baro", 0)
-                if alt == "ground":
-                    alt_num = 0
-                else:
-                    try:
-                        alt_num = int(alt)
-                    except Exception:
-                        alt_num = 99999
+                alt_num = 0 if alt == "ground" else int(alt) if str(alt).isdigit() else 99999
                 sq = str(a.get("squawk", ""))
                 cs = str(a.get("flight", "")).strip() or str(a.get("r", "N/A")).strip()
                 item = {
@@ -199,7 +210,6 @@ def get_traffic_data(lat, lon):
     except Exception:
         pass
 
-    # Sursa 2 (Rezerva): OpenSky Network
     try:
         la, lo = float(lat), float(lon)
         url2 = f"https:\x2f\x2fopensky-network.org\x2fapi\x2fstates\x2fall?lamin={la-1.2}&lomin={lo-1.5}&lamax={la+1.2}&lomax={lo+1.5}"
@@ -232,24 +242,29 @@ def get_traffic_data(lat, lon):
 
 @app.route('/stream/<airport>')
 def proxy_stream(airport):
-    req = find_working_atc_stream(airport)
+    req, first_chunk, iterator = find_working_atc_stream(airport)
     if not req:
         return "Feeds currently offline", 502
+
     def generate():
         try:
-            for chunk in req.iter_content(chunk_size=256):
+            yield first_chunk
+            for chunk in iterator:
                 if chunk:
                     yield chunk
         finally:
             req.close()
+
     return Response(
         stream_with_context(generate()),
         content_type="audio/mpeg",
-        headers={"Cache-Control": "no-cache, no-store, must-revalidate", "X-Accel-Buffering": "no"}
+        headers={
+            "Cache-Control": "no-cache, no-store, must-revalidate",
+            "X-Accel-Buffering": "no"
+        }
     )
 
 if __name__ == '__main__':
-    print("=== ATC COMMAND CENTER v13.0 (PRO AVIATION SUITE) A PORNIT ===")
+    print("=== COZZI'S ATC COMMAND v15.0 (1000% STREAM VERIFIER) A PORNIT ===")
     app.run(host='0.0.0.0', port=5000, threaded=True)
-
 
